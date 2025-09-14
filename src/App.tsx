@@ -4,6 +4,8 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { useAuthStore } from "@/store/auth";
+import { RoleGuard } from "@/components/auth/RoleGuard";
+import { RoleRedirect } from "@/components/auth/RoleRedirect";
 import Login from "./pages/Login";
 import ParentHome from "./pages/parent/Home";
 import TeacherHome from "./pages/teacher/Home";
@@ -13,6 +15,7 @@ import BoardDetail from "./pages/BoardDetail";
 import CreatePost from "./pages/CreatePost";
 import TeacherAttendance from "./pages/teacher/Attendance";
 import CreateActivity from "./pages/teacher/CreateActivity";
+import Unauthorized from "./pages/Unauthorized";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -36,56 +39,63 @@ const App = () => (
         <Routes>
           {/* Public routes */}
           <Route path="/login" element={<Login />} />
+          <Route path="/unauthorized" element={<Unauthorized />} />
           
-          {/* Protected routes */}
+          {/* Role-based redirect */}
+          <Route path="/" element={<RoleRedirect />} />
+          
+          {/* Parent routes */}
           <Route path="/p/home" element={
-            <ProtectedRoute>
+            <RoleGuard allowedRoles={['parent']}>
               <ParentHome />
-            </ProtectedRoute>
+            </RoleGuard>
           } />
+          
+          {/* Teacher routes */}
           <Route path="/t/home" element={
-            <ProtectedRoute>
+            <RoleGuard allowedRoles={['teacher']}>
               <TeacherHome />
-            </ProtectedRoute>
-          } />
-          <Route path="/a/home" element={
-            <ProtectedRoute>
-              <AdminHome />
-            </ProtectedRoute>
-          } />
-          <Route path="/boards/:level" element={
-            <ProtectedRoute>
-              <Boards />
-            </ProtectedRoute>
-          } />
-          <Route path="/boards/:level/:threadId" element={
-            <ProtectedRoute>
-              <BoardDetail />
-            </ProtectedRoute>
+            </RoleGuard>
           } />
           <Route path="/t/boards/new" element={
-            <ProtectedRoute>
+            <RoleGuard allowedRoles={['teacher']}>
               <CreatePost />
-            </ProtectedRoute>
-          } />
-          <Route path="/a/boards/new" element={
-            <ProtectedRoute>
-              <CreatePost />
-            </ProtectedRoute>
+            </RoleGuard>
           } />
           <Route path="/t/attendance" element={
-            <ProtectedRoute>
+            <RoleGuard allowedRoles={['teacher']}>
               <TeacherAttendance />
-            </ProtectedRoute>
+            </RoleGuard>
           } />
           <Route path="/t/activities/new" element={
-            <ProtectedRoute>
+            <RoleGuard allowedRoles={['teacher']}>
               <CreateActivity />
-            </ProtectedRoute>
+            </RoleGuard>
           } />
           
-          {/* Redirect root based on auth status */}
-          <Route path="/" element={<Navigate to="/login" replace />} />
+          {/* Admin routes */}
+          <Route path="/a/home" element={
+            <RoleGuard allowedRoles={['admin']}>
+              <AdminHome />
+            </RoleGuard>
+          } />
+          <Route path="/a/boards/new" element={
+            <RoleGuard allowedRoles={['admin']}>
+              <CreatePost />
+            </RoleGuard>
+          } />
+          
+          {/* Shared routes (all authenticated users) */}
+          <Route path="/boards/:level" element={
+            <RoleGuard allowedRoles={['teacher', 'parent', 'admin']}>
+              <Boards />
+            </RoleGuard>
+          } />
+          <Route path="/boards/:level/:threadId" element={
+            <RoleGuard allowedRoles={['teacher', 'parent', 'admin']}>
+              <BoardDetail />
+            </RoleGuard>
+          } />
           
           {/* Catch all */}
           <Route path="*" element={<NotFound />} />
