@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams, useSearchParams, Link } from 'react-router-dom';
 import { Header } from '@/components/layout/Header';
 import { Navigation } from '@/components/layout/Navigation';
@@ -9,49 +9,75 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Badge } from '@/components/ui/badge';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import { EmptyState } from '@/components/ui/empty-state';
-import { Search, MessageSquare, Pin, Paperclip } from 'lucide-react';
-import { mockPosts } from '@/data/mockData';
+import { ErrorState } from '@/components/ui/error-state';
+import { Search, MessageSquare, Pin, Paperclip, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useAuthStore } from '@/store/auth';
-import type { PostType } from '@/lib/types';
+import { api } from '@/lib/api';
+import type { PostType, Post } from '@/lib/types';
 
 const Boards = () => {
   const { level } = useParams<{ level: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [isLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [postsData, setPostsData] = useState<{
+    posts: (Post & { author?: any })[];
+    pagination: any;
+  } | null>(null);
   const { user } = useAuthStore();
 
-  const typeFilter = searchParams.get('type') as PostType | null;
-  const searchQuery = searchParams.get('q') || '';
+  const type = searchParams.get('type') || '';
+  const q = searchParams.get('q') || '';
+  const page = parseInt(searchParams.get('page') || '1');
 
-  // Filter posts based on level and filters
-  const filteredPosts = mockPosts.filter(post => {
-    const matchesLevel = post.level === level;
-    const matchesType = !typeFilter || post.type === typeFilter;
-    const matchesSearch = !searchQuery || 
-      post.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      post.content.toLowerCase().includes(searchQuery.toLowerCase());
-    
-    return matchesLevel && matchesType && matchesSearch;
-  });
+  useEffect(() => {
+    const fetchBoards = async () => {
+      try {
+        setIsLoading(true);
+        setError(null);
+        const data = await api.getBoards({
+          level,
+          type: type || undefined,
+          q: q || undefined,
+          page,
+        });
+        setPostsData(data as any);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Failed to load posts');
+      } finally {
+        setIsLoading(false);
+      }
+    };
 
-  const handleSearch = (value: string) => {
-    const params = new URLSearchParams(searchParams);
-    if (value) {
-      params.set('q', value);
+    fetchBoards();
+  }, [level, type, q, page]);
+
+  const handleSearch = (newQ: string) => {
+    const newParams = new URLSearchParams(searchParams);
+    if (newQ) {
+      newParams.set('q', newQ);
     } else {
-      params.delete('q');
+      newParams.delete('q');
     }
-    setSearchParams(params);
+    newParams.delete('page'); // Reset to first page
+    setSearchParams(newParams);
   };
 
-  const handleTypeFilter = (value: string) => {
-    const params = new URLSearchParams(searchParams);
-    if (value && value !== 'all') {
-      params.set('type', value);
+  const handleTypeFilter = (newType: string) => {
+    const newParams = new URLSearchParams(searchParams);
+    if (newType && newType !== 'all') {
+      newParams.set('type', newType);
     } else {
-      params.delete('type');
+      newParams.delete('type');
     }
-    setSearchParams(params);
+    newParams.delete('page'); // Reset to first page
+    setSearchParams(newParams);
+  };
+
+  const handlePageChange = (newPage: number) => {
+    const newParams = new URLSearchParams(searchParams);
+    newParams.set('page', newPage.toString());
+    setSearchParams(newParams);
   };
 
   const getPostTypeColor = (type: PostType) => {
@@ -74,9 +100,29 @@ const Boards = () => {
       <div className="min-h-screen bg-background">
         <Header />
         <Navigation />
-        <div className="flex items-center justify-center py-20">
-          <LoadingSpinner size="lg" />
-        </div>
+        <main className="container mx-auto px-4 py-8">
+          <div className="flex items-center justify-center min-h-[400px]">
+            <LoadingSpinner size="lg" />
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="min-h-screen bg-background">
+        <Header />
+        <Navigation />
+        <main className="container mx-auto px-4 py-8">
+          <div className="text-center py-8">
+            <h3 className="text-lg font-semibold text-destructive mb-2">Failed to Load Posts</h3>
+            <p className="text-muted-foreground mb-4">{error}</p>
+            <Button onClick={() => window.location.reload()}>
+              Try Again
+            </Button>
+          </div>
+        </main>
       </div>
     );
   }
@@ -113,12 +159,12 @@ const Boards = () => {
                 <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
                 <Input
                   placeholder="Search discussions..."
-                  value={searchQuery}
+                  value={q}
                   onChange={(e) => handleSearch(e.target.value)}
                   className="pl-10"
                 />
               </div>
-              <Select value={typeFilter || 'all'} onValueChange={handleTypeFilter}>
+              <Select value={type || 'all'} onValueChange={handleTypeFilter}>
                 <SelectTrigger className="w-full md:w-48">
                   <SelectValue placeholder="Filter by type" />
                 </SelectTrigger>
@@ -134,19 +180,21 @@ const Boards = () => {
         </Card>
 
         {/* Posts List */}
-        {filteredPosts.length === 0 ? (
-          <EmptyState
-            icon={<MessageSquare className="h-12 w-12" />}
-            title="No discussions found"
-            description="Be the first to start a conversation in this community."
-            action={canCreatePost ? {
-              label: "Create Post",
-              onClick: () => window.location.href = `/${user?.role === 'teacher' ? 't' : 'a'}/boards/new`
-            } : undefined}
+        {!postsData?.posts?.length ? (
+          <EmptyState 
+            title="No posts found"
+            description={q ? 
+              `No posts match your search for "${q}". Try adjusting your search terms.` :
+              level === 'school' ? 
+                "No school-wide announcements yet. Check back later for updates." :
+                level === 'grade' ? 
+                  "No grade-level discussions yet. Start a conversation!" :
+                  "No class posts yet. Be the first to post!"
+            }
           />
         ) : (
           <div className="space-y-4">
-            {filteredPosts.map((post) => (
+            {postsData.posts.map((post) => (
               <Card key={post.id} className="hover:shadow-soft transition-shadow">
                 <CardContent className="p-6">
                   <Link to={`/boards/${level}/${post.id}`} className="block">
@@ -179,13 +227,45 @@ const Boards = () => {
                     </p>
                     
                     <div className="flex items-center justify-between text-sm text-muted-foreground">
-                      <span>By Teacher</span>
+                      <span>by {post.author?.name || 'Unknown'} • {new Date(post.createdAt).toLocaleDateString()}</span>
                       <span>Click to view details</span>
                     </div>
                   </Link>
                 </CardContent>
               </Card>
             ))}
+
+            {/* Pagination */}
+            {postsData?.pagination && postsData.pagination.totalPages > 1 && (
+              <Card>
+                <CardContent className="flex items-center justify-between p-4">
+                  <div className="text-sm text-muted-foreground">
+                    Page {postsData.pagination.page} of {postsData.pagination.totalPages} 
+                    ({postsData.pagination.totalItems} total posts)
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handlePageChange(page - 1)}
+                      disabled={!postsData.pagination.hasPrev}
+                    >
+                      <ChevronLeft className="h-4 w-4" />
+                      Previous
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handlePageChange(page + 1)}
+                      disabled={!postsData.pagination.hasNext}
+                    >
+                      Next
+                      <ChevronRight className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
           </div>
         )}
       </main>
