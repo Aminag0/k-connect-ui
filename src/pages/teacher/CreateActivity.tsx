@@ -10,6 +10,8 @@ import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import { ArrowLeft, Save, Activity } from 'lucide-react';
+import { api } from '@/lib/api';
+import { useAuthStore } from '@/store/auth';
 import { useToast } from '@/hooks/use-toast';
 import type { ActivityDomain } from '@/lib/types';
 
@@ -19,6 +21,9 @@ const CreateActivity = () => {
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
   const [selectedDomains, setSelectedDomains] = useState<ActivityDomain[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const { user } = useAuthStore();
   const { toast } = useToast();
   const navigate = useNavigate();
 
@@ -73,8 +78,14 @@ const CreateActivity = () => {
     setIsSubmitting(true);
 
     try {
-      // Mock API call
-      await new Promise(resolve => setTimeout(resolve, 1500));
+      await api.createActivity({
+        title,
+        description,
+        date,
+        domains: selectedDomains,
+        classId: 'class-1', // Mock class ID
+        teacherId: user?.id || '1',
+      });
       
       toast({
         title: "Activity logged successfully",
@@ -103,6 +114,35 @@ const CreateActivity = () => {
     };
     return colors[domain];
   };
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-background">
+        <Header />
+        <Navigation />
+        <div className="flex items-center justify-center py-20">
+          <LoadingSpinner size="lg" />
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="min-h-screen bg-background">
+        <Header />
+        <Navigation />
+        <div className="container mx-auto px-4 py-6">
+          <div className="text-center">
+            <p className="text-destructive">{error}</p>
+            <Button onClick={() => setError(null)} className="mt-4">
+              Try Again
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background">

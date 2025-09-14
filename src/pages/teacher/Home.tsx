@@ -13,7 +13,7 @@ import {
   Plus,
   TrendingUp
 } from 'lucide-react';
-import { mockClass, mockPosts, mockAttendance, mockActivities } from '@/data/mockData';
+// Mock data temporarily removed - will be replaced with API calls
 
 const TeacherHome = () => {
   const [isLoading] = useState(false);
@@ -30,10 +30,10 @@ const TeacherHome = () => {
     );
   }
 
-  const classroom = mockClass;
-  const recentPosts = mockPosts.slice(0, 3);
-  const todayAttendance = mockAttendance.filter(a => a.date === new Date().toISOString().split('T')[0]);
-  const recentActivities = mockActivities.slice(0, 2);
+  const classroom = { name: 'Class 1' };
+  const recentPosts: any[] = [];
+  const todayAttendance: any[] = [];
+  const recentActivities: any[] = [];
 
   const quickActions = [
     {

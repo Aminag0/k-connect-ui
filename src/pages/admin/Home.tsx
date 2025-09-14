@@ -14,7 +14,7 @@ import {
   FileText,
   Plus
 } from 'lucide-react';
-import { mockSchool, mockPosts, mockUsers } from '@/data/mockData';
+// Mock data temporarily removed - will be replaced with API calls
 
 const AdminHome = () => {
   const [isLoading] = useState(false);
@@ -31,10 +31,10 @@ const AdminHome = () => {
     );
   }
 
-  const school = mockSchool;
-  const recentPosts = mockPosts.slice(0, 3);
-  const totalUsers = mockUsers.length;
-  const announcements = mockPosts.filter(p => p.type === 'announcement').length;
+  const school = { name: 'Sunrise Elementary' };
+  const recentPosts: any[] = [];
+  const totalUsers = 25;
+  const announcements = 3;
 
   const quickActions = [
     {
@@ -69,7 +69,7 @@ const AdminHome = () => {
     },
     {
       title: 'Active Posts',
-      value: mockPosts.length,
+      value: 8,
       icon: FileText,
       color: 'text-secondary',
     },
@@ -161,7 +161,7 @@ const AdminHome = () => {
             <CardContent className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div className="text-center p-4 bg-muted rounded-lg">
-                  <div className="text-2xl font-bold text-primary">{mockPosts.length}</div>
+                  <div className="text-2xl font-bold text-primary">8</div>
                   <div className="text-sm text-muted-foreground">Total Posts</div>
                 </div>
                 <div className="text-center p-4 bg-muted rounded-lg">

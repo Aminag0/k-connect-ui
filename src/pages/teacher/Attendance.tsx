@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Header } from '@/components/layout/Header';
 import { Navigation } from '@/components/layout/Navigation';
@@ -18,9 +18,10 @@ import {
   Clock,
   Save
 } from 'lucide-react';
-import { mockChild, mockClass, mockAttendance } from '@/data/mockData';
+import { api } from '@/lib/api';
+import { useAuthStore } from '@/store/auth';
 import { useToast } from '@/hooks/use-toast';
-import type { AttendanceStatus } from '@/lib/types';
+import type { AttendanceStatus, Child } from '@/lib/types';
 
 const TeacherAttendance = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -28,36 +29,52 @@ const TeacherAttendance = () => {
     searchParams.get('date') || new Date().toISOString().split('T')[0]
   );
   const [selectedClass, setSelectedClass] = useState(
-    searchParams.get('classId') || mockClass.id
+    searchParams.get('classId') || 'class-1'
   );
   const [attendanceData, setAttendanceData] = useState<Record<string, AttendanceStatus>>({});
   const [notes, setNotes] = useState<Record<string, string>>({});
-  const [isLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [students, setStudents] = useState<Child[]>([]);
+  const { user } = useAuthStore();
   const { toast } = useToast();
 
-  // Mock students - in real app, this would be fetched based on classId
-  const students = [mockChild]; // Simplified for demo
-
-  // Load existing attendance for the selected date
-  const existingAttendance = mockAttendance.filter(
-    a => a.date === selectedDate && a.classId === selectedClass
-  );
-
-  // Initialize attendance data from existing records
-  React.useEffect(() => {
-    const initialData: Record<string, AttendanceStatus> = {};
-    const initialNotes: Record<string, string> = {};
-    
-    existingAttendance.forEach(record => {
-      initialData[record.childId] = record.status;
-      if (record.notes) {
-        initialNotes[record.childId] = record.notes;
+  // Load attendance data
+  useEffect(() => {
+    const loadAttendance = async () => {
+      try {
+        setIsLoading(true);
+        const data = await api.getAttendance({ 
+          classId: selectedClass, 
+          date: selectedDate 
+        }) as any;
+        
+        setStudents(data.children || []);
+        
+        const initialData: Record<string, AttendanceStatus> = {};
+        const initialNotes: Record<string, string> = {};
+        
+        data.attendance?.forEach((record: any) => {
+          initialData[record.childId] = record.status;
+          if (record.notes) {
+            initialNotes[record.childId] = record.notes;
+          }
+        });
+        
+        setAttendanceData(initialData);
+        setNotes(initialNotes);
+      } catch (err) {
+        toast({
+          title: "Failed to load attendance",
+          description: "Please try again later.",
+          variant: "destructive",
+        });
+      } finally {
+        setIsLoading(false);
       }
-    });
-    
-    setAttendanceData(initialData);
-    setNotes(initialNotes);
+    };
+
+    loadAttendance();
   }, [selectedDate, selectedClass]);
 
   const handleDateChange = (date: string) => {
@@ -86,8 +103,18 @@ const TeacherAttendance = () => {
     setIsSaving(true);
     
     try {
-      // Mock API call
-      await new Promise(resolve => setTimeout(resolve, 1000));
+      const promises = Object.entries(attendanceData).map(([childId, status]) => 
+        api.markAttendance({
+          childId,
+          classId: selectedClass,
+          date: selectedDate,
+          status,
+          notes: notes[childId] || '',
+          markedBy: user?.id || '1',
+        })
+      );
+
+      await Promise.all(promises);
       
       toast({
         title: "Attendance saved",
@@ -206,7 +233,7 @@ const TeacherAttendance = () => {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value={mockClass.id}>{mockClass.name}</SelectItem>
+                    <SelectItem value="class-1">Class 1</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

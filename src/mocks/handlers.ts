@@ -551,4 +551,64 @@ export const handlers = [
       child,
     });
   }),
+
+  // Create reply
+  http.post(`${config.apiUrl}/threads/:id/replies`, async ({ params, request }) => {
+    await simulateLatency();
+    const errorResponse = simulateError();
+    if (errorResponse) return errorResponse;
+
+    const { id } = params;
+    const { content } = await request.json() as { content: string };
+
+    const newReply = {
+      id: `reply-${Date.now()}`,
+      content,
+      authorId: '1', // Mock current user
+      postId: id as string,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+
+    replies.push(newReply);
+
+    return HttpResponse.json({
+      reply: {
+        ...newReply,
+        author: users.find(u => u.id === newReply.authorId),
+      },
+    });
+  }),
+
+  // Update thread (moderation)
+  http.patch(`${config.apiUrl}/threads/:id`, async ({ params, request }) => {
+    await simulateLatency();
+    const errorResponse = simulateError();
+    if (errorResponse) return errorResponse;
+
+    const { id } = params;
+    const updates = await request.json() as {
+      pinned?: boolean;
+      locked?: boolean;
+      hidden?: boolean;
+    };
+
+    const postIndex = posts.findIndex(p => p.id === id);
+    if (postIndex === -1) {
+      return HttpResponse.json({ error: 'Thread not found' }, { status: 404 });
+    }
+
+    posts[postIndex] = {
+      ...posts[postIndex],
+      ...updates,
+      updatedAt: new Date().toISOString(),
+    };
+
+    return HttpResponse.json({
+      post: {
+        ...posts[postIndex],
+        author: users.find(u => u.id === posts[postIndex].authorId),
+      },
+    });
+  }),
 ];

@@ -63,6 +63,8 @@ export interface Post {
   createdAt: string;
   updatedAt: string;
   isPinned?: boolean;
+  locked?: boolean;
+  hidden?: boolean;
 }
 
 export interface Reply {

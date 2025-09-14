@@ -135,6 +135,26 @@ class ApiClient {
   async getTimeline(childId: string) {
     return this.request(`/timeline?childId=${childId}`);
   }
+
+  // Replies
+  async createReply(threadId: string, content: string) {
+    return this.request(`/threads/${threadId}/replies`, {
+      method: 'POST',
+      body: JSON.stringify({ content }),
+    });
+  }
+
+  // Moderation
+  async updateThread(threadId: string, updates: {
+    pinned?: boolean;
+    locked?: boolean;
+    hidden?: boolean;
+  }) {
+    return this.request(`/threads/${threadId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(updates),
+    });
+  }
 }
 
 export const api = new ApiClient();

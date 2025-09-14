@@ -17,6 +17,7 @@ import {
   Image as ImageIcon,
   AlertCircle
 } from 'lucide-react';
+import { api } from '@/lib/api';
 import { useAuthStore } from '@/store/auth';
 import { useToast } from '@/hooks/use-toast';
 import type { PostType } from '@/lib/types';
@@ -97,15 +98,30 @@ const CreatePost = () => {
     setIsSubmitting(true);
 
     try {
-      // Mock API call
-      await new Promise(resolve => setTimeout(resolve, 2000));
+      const formData = new FormData();
+      formData.append('title', title);
+      formData.append('content', content);
+      formData.append('type', type);
+      formData.append('level', level);
+      formData.append('levelId', level === 'school' ? 'school-1' : level === 'grade' ? 'grade-1' : 'class-1');
+      formData.append('authorId', user?.id || '1');
+
+      // Add files only for announcements
+      if (type === 'announcement' && files.length > 0) {
+        files.forEach(file => {
+          formData.append('attachments', file);
+        });
+      }
+
+      const data = await api.createThread(formData) as any;
       
       toast({
         title: "Post created successfully",
         description: `Your ${type} has been posted to the ${level} board.`,
       });
       
-      navigate(`/boards/${level}`);
+      // Navigate to the newly created thread
+      navigate(`/boards/${level}/${data.post.id}`);
     } catch (error) {
       toast({
         title: "Failed to create post",
