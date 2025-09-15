@@ -14,22 +14,22 @@ import type {
 let users: User[] = [
   {
     id: '1',
-    name: 'Sarah Johnson',
-    email: 'teacher@school.com',
+    name: 'Ayesha Khan',
+    email: 'ayesha.khan@iqbal.edu.pk',
     role: 'teacher',
     classIds: ['class-1'],
   },
   {
     id: '2',
-    name: 'Michael Brown',
-    email: 'parent@school.com',
+    name: 'Ali Haider',
+    email: 'ali.haider@example.pk',
     role: 'parent',
     childrenIds: ['child-1'],
   },
   {
     id: '3',
-    name: 'Dr. Emily Davis',
-    email: 'admin@school.com',
+    name: 'Usman Raza',
+    email: 'usman.raza@iqbal.edu.pk',
     role: 'admin',
   },
 ];
@@ -38,7 +38,7 @@ let posts: Post[] = [
   {
     id: 'post-1',
     title: 'Welcome Back to School!',
-    content: 'Dear parents and students, welcome back to another exciting year at Sunrise Elementary! We have lots of fun activities planned.',
+    content: 'Dear parents and students, welcome back to another exciting year at Iqbal Public School, Islamabad! We have lots of fun activities planned.',
     type: 'announcement',
     authorId: '1',
     level: 'school',
@@ -46,8 +46,8 @@ let posts: Post[] = [
     attachments: [
       {
         id: 'att-1',
-        name: 'school-calendar.pdf',
-        url: '/files/school-calendar.pdf',
+        name: 'Circular-Parents-Meeting-Sep-2025.pdf',
+        url: '/files/Circular-Parents-Meeting-Sep-2025.pdf',
         type: 'pdf',
         size: 245760,
       }
@@ -177,7 +177,7 @@ let activities: Activity[] = [
 const children: Child[] = [
   {
     id: 'child-1',
-    name: 'Emma Brown',
+    name: 'Sara Ali',
     classId: 'class-1',
     parentIds: ['2'],
   },
@@ -364,7 +364,7 @@ export const handlers = [
           attachments.push({
             id: `att-${Date.now()}-${index}`,
             name: file.name,
-            url: `/files/${file.name}`,
+            url: `/files/Homework-Week-3.png`,
             type: file.type.split('/')[1],
             size: file.size,
           });

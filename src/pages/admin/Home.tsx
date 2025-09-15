@@ -31,7 +31,7 @@ const AdminHome = () => {
     );
   }
 
-  const school = { name: 'Sunrise Elementary' };
+  const school = { name: 'Iqbal Public School, Islamabad' };
   const recentPosts: any[] = [];
   const totalUsers = 25;
   const announcements = 3;

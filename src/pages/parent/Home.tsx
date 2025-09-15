@@ -1,15 +1,37 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Header } from '@/components/layout/Header';
 import { Navigation } from '@/components/layout/Navigation';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import { EmptyState } from '@/components/ui/empty-state';
+import { ErrorState } from '@/components/ui/error-state';
 import { Calendar, Activity, TrendingUp, CheckCircle, XCircle, Clock } from 'lucide-react';
-import { mockChild, mockAttendance, mockActivities, mockWeeklySummary } from '@/data/mockData';
+import { api } from '@/lib/api';
+import { formatDate } from '@/lib/dateUtils';
 
 const ParentHome = () => {
-  const [isLoading] = useState(false);
+  const [data, setData] = useState<any>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        setIsLoading(true);
+        setError(null);
+        // Using child-1 as default for demo
+        const response = await api.getTimeline('child-1');
+        setData(response);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Failed to load data');
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchData();
+  }, []);
 
   if (isLoading) {
     return (
@@ -23,10 +45,38 @@ const ParentHome = () => {
     );
   }
 
-  const child = mockChild;
-  const recentAttendance = mockAttendance.slice(0, 5);
-  const recentActivities = mockActivities.slice(0, 3);
-  const weeklySummary = mockWeeklySummary;
+  if (error) {
+    return (
+      <div className="min-h-screen bg-background">
+        <Header />
+        <Navigation />
+        <div className="flex items-center justify-center py-20">
+          <ErrorState
+            title="Failed to load timeline"
+            message={error}
+            onRetry={() => window.location.reload()}
+          />
+        </div>
+      </div>
+    );
+  }
+
+  if (!data) {
+    return (
+      <div className="min-h-screen bg-background">
+        <Header />
+        <Navigation />
+        <div className="flex items-center justify-center py-20">
+          <EmptyState
+            title="No data available"
+            description="Timeline data will appear here"
+          />
+        </div>
+      </div>
+    );
+  }
+
+  const { child, attendance: recentAttendance, activities: recentActivities, weeklySummary } = data;
 
   const getAttendanceIcon = (status: string) => {
     switch (status) {
@@ -72,6 +122,9 @@ const ParentHome = () => {
                 <TrendingUp className="h-5 w-5" />
                 <span>This Week's Summary</span>
               </CardTitle>
+              <p className="text-sm text-muted-foreground">
+                Week of {formatDate(weeklySummary.weekStart)} - {formatDate(weeklySummary.weekEnd)}
+              </p>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
@@ -120,7 +173,7 @@ const ParentHome = () => {
                       <div className="flex items-center space-x-2">
                         {getAttendanceIcon(attendance.status)}
                         <span className="text-sm font-medium">
-                          {new Date(attendance.date).toLocaleDateString()}
+                          {formatDate(attendance.date)}
                         </span>
                       </div>
                       <Badge 
@@ -158,7 +211,7 @@ const ParentHome = () => {
                     <div className="flex items-start justify-between mb-2">
                       <h4 className="font-medium">{activity.title}</h4>
                       <span className="text-sm text-muted-foreground">
-                        {new Date(activity.date).toLocaleDateString()}
+                        {formatDate(activity.date)}
                       </span>
                     </div>
                     <p className="text-sm text-muted-foreground mb-3">
