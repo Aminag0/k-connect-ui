@@ -1,7 +1,10 @@
 import { config } from './config';
+import { toast } from '@/hooks/use-toast';
 
 class ApiClient {
   private baseURL: string;
+  private isRefreshing = false;
+  private refreshPromise: Promise<void> | null = null;
 
   constructor() {
     this.baseURL = config.apiUrl;
@@ -12,14 +15,54 @@ class ApiClient {
     options: RequestInit = {}
   ): Promise<T> {
     const url = `${this.baseURL}${endpoint}`;
+    const token = localStorage.getItem('auth-token');
+    
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      ...(options.headers as Record<string, string>),
+    };
+    
+    if (token && !endpoint.includes('/auth/')) {
+      headers.Authorization = `Bearer ${token}`;
+    }
     
     const response = await fetch(url, {
-      headers: {
-        'Content-Type': 'application/json',
-        ...options.headers,
-      },
+      headers,
       ...options,
     });
+
+    // Handle 401/403 with token refresh
+    if ((response.status === 401 || response.status === 403) && token && !endpoint.includes('/auth/')) {
+      try {
+        await this.refreshToken();
+        // Retry original request with new token
+        const newToken = localStorage.getItem('auth-token');
+        const retryHeaders: Record<string, string> = { ...headers };
+        if (newToken) {
+          retryHeaders.Authorization = `Bearer ${newToken}`;
+        }
+        
+        const retryResponse = await fetch(url, {
+          ...options,
+          headers: retryHeaders,
+        });
+        
+        if (!retryResponse.ok) {
+          throw new Error('Retry failed');
+        }
+        
+        return retryResponse.json();
+      } catch (refreshError) {
+        // Auto-logout on refresh failure
+        this.logout();
+        toast({
+          title: "Session expired",
+          description: "Please log in again",
+          variant: "destructive",
+        });
+        throw new Error('Session expired');
+      }
+    }
 
     if (!response.ok) {
       const error = await response.json().catch(() => ({ error: 'Request failed' }));
@@ -27,6 +70,48 @@ class ApiClient {
     }
 
     return response.json();
+  }
+
+  private async refreshToken(): Promise<void> {
+    if (this.isRefreshing) {
+      return this.refreshPromise!;
+    }
+    
+    this.isRefreshing = true;
+    this.refreshPromise = this.performRefresh();
+    
+    try {
+      await this.refreshPromise;
+    } finally {
+      this.isRefreshing = false;
+      this.refreshPromise = null;
+    }
+  }
+
+  private async performRefresh(): Promise<void> {
+    const refreshToken = localStorage.getItem('refresh-token');
+    if (!refreshToken) {
+      throw new Error('No refresh token');
+    }
+    
+    const response = await fetch(`${this.baseURL}/auth/refresh`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refreshToken }),
+    });
+    
+    if (!response.ok) {
+      throw new Error('Refresh failed');
+    }
+    
+    const { token } = await response.json();
+    localStorage.setItem('auth-token', token);
+  }
+
+  private logout(): void {
+    localStorage.removeItem('auth-token');
+    localStorage.removeItem('refresh-token');
+    window.location.href = '/login';
   }
 
   // Auth

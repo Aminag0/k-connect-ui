@@ -218,6 +218,18 @@ const PAGE_SIZE = 10;
 
 export const handlers = [
   // Auth
+  http.post(`${config.apiUrl}/auth/refresh`, async ({ request }) => {
+    const { refreshToken } = await request.json() as { refreshToken: string };
+    
+    if (SIMULATE_ERRORS) {
+      return HttpResponse.json({ error: 'Refresh failed' }, { status: 401 });
+    }
+    
+    return HttpResponse.json({
+      token: 'new-jwt-token',
+    });
+  }),
+
   http.post(`${config.apiUrl}/auth/login`, async ({ request }) => {
     await simulateLatency();
     const errorResponse = simulateError();
